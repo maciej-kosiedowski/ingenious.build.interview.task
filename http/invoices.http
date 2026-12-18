@@ -1,0 +1,102 @@
+### Create a draft invoice with product lines
+# @name createInvoice
+POST {{baseUrl}}/api/invoices
+Accept: application/json
+Content-Type: application/json
+
+{
+  "customer_name": "Acme Corporation",
+  "customer_email": "billing@acme.example",
+  "customer_id": "0193f1c4-8a2e-7c3d-9b4a-2f6e8d1c0a5b",
+  "product_lines": [
+    { "product_name": "Consulting, hour", "quantity": 12, "unit_price": 15000 },
+    { "product_name": "Travel costs", "quantity": 1, "unit_price": 48999 }
+  ]
+}
+
+> {%
+  client.test("Invoice created", () => {
+    client.assert(response.status === 201, "Expected 201, got " + response.status);
+    client.assert(response.body.data.status === "draft", "Expected draft status");
+  });
+  client.global.set("invoiceId", response.body.data.id);
+%}
+
+### Create a draft invoice without product lines (allowed)
+POST {{baseUrl}}/api/invoices
+Accept: application/json
+Content-Type: application/json
+
+{
+  "customer_name": "Jane Doe",
+  "customer_email": "jane@example.com",
+  "product_lines": []
+}
+
+> {%
+  client.global.set("emptyInvoiceId", response.body.data.id);
+%}
+
+### Create an invoice at the PHP integer limits (exact total)
+POST {{baseUrl}}/api/invoices
+Accept: application/json
+Content-Type: application/json
+
+{
+  "customer_name": "Big Numbers Ltd",
+  "customer_email": "limits@example.com",
+  "product_lines": [
+    { "product_name": "Max quantity at max price", "quantity": 9223372036854775807, "unit_price": 9223372036854775807 }
+  ]
+}
+
+### Validation error (422, application/problem+json)
+POST {{baseUrl}}/api/invoices
+Accept: application/json
+Content-Type: application/json
+
+{
+  "customer_name": "<script>",
+  "customer_email": "not-an-email",
+  "status": "sent-to-client",
+  "product_lines": [
+    { "product_name": "", "quantity": 0, "unit_price": "10" }
+  ]
+}
+
+### View the invoice as JSON
+GET {{baseUrl}}/api/invoices/{{invoiceId}}
+Accept: application/json
+
+### View the invoice as PDF
+GET {{baseUrl}}/api/invoices/{{invoiceId}}
+Accept: application/pdf
+
+>> invoice.pdf
+
+### View an unknown invoice (404, application/problem+json)
+GET {{baseUrl}}/api/invoices/0193f1c4-0000-7000-8000-000000000000
+Accept: application/json
+
+### Send the invoice (202 Accepted, status becomes "sending")
+POST {{baseUrl}}/api/invoices/{{invoiceId}}/send
+Accept: application/json
+
+### Send it again (409, the invoice is not a draft any more)
+POST {{baseUrl}}/api/invoices/{{invoiceId}}/send
+Accept: application/json
+
+### Send an invoice without product lines (422)
+POST {{baseUrl}}/api/invoices/{{emptyInvoiceId}}/send
+Accept: application/json
+
+### Simulate the delivery webhook
+# The reference is the notification id from the outbox, not the invoice id. Get it with
+#   php artisan tinker --execute="echo DB::table('invoice_notification_outbox')->latest('created_at')->value('id');"
+# and set notificationId in http/http-client.env.json (or a private env file).
+GET {{baseUrl}}/api/notification/hook/delivered/{{notificationId}}
+Accept: application/json
+
+### Check the final status ("sent-to-client")
+GET {{baseUrl}}/api/invoices/{{invoiceId}}
+Accept: application/json
