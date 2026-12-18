@@ -1,22 +1,41 @@
 {
-    "name": "laravel/laravel",
+    "name": "ingenious/invoices-interview-task",
     "type": "project",
-    "description": "The skeleton application for the Laravel framework.",
-    "keywords": ["laravel", "framework"],
+    "description": "Invoices module of a Laravel modular monolith, built with DDD and hexagonal architecture.",
+    "keywords": [
+        "laravel",
+        "ddd",
+        "modular-monolith",
+        "invoices"
+    ],
     "license": "MIT",
     "require": {
         "php": "^8.5",
+        "ext-bcmath": "*",
+        "ext-intl": "*",
+        "dompdf/dompdf": "^3.1",
         "laravel/framework": "^13.0",
-        "laravel/tinker": "^3.0"
+        "laravel/tinker": "^3.0",
+        "moneyphp/money": "^4.7",
+        "ramsey/uuid": "^4.9"
     },
     "require-dev": {
+        "deptrac/deptrac": "^4.0",
         "fakerphp/faker": "^1.24",
+        "larastan/larastan": "^3.0",
         "laravel/pail": "^1.2",
         "laravel/pint": "^1.24",
         "laravel/sail": "^1.44",
         "mockery/mockery": "^1.6",
         "nunomaduro/collision": "^8.8",
-        "phpunit/phpunit": "^11"
+        "phpstan/extension-installer": "^1.4",
+        "phpstan/phpstan": "^2.1",
+        "phpstan/phpstan-deprecation-rules": "^2.0",
+        "phpstan/phpstan-phpunit": "^2.0",
+        "phpstan/phpstan-strict-rules": "^2.0",
+        "phpunit/phpunit": "^12",
+        "rector/rector": "^2.0",
+        "spaze/phpstan-disallowed-calls": "^4.0"
     },
     "autoload": {
         "psr-4": {
@@ -36,9 +55,6 @@
             "Illuminate\\Foundation\\ComposerScripts::postAutoloadDump",
             "@php artisan package:discover --ansi"
         ],
-        "post-update-cmd": [
-            "@php artisan vendor:publish --tag=laravel-assets --ansi --force"
-        ],
         "post-root-package-install": [
             "@php -r \"file_exists('.env') || copy('.env.example', '.env');\""
         ],
@@ -47,9 +63,42 @@
             "@php -r \"file_exists('database/database.sqlite') || touch('database/database.sqlite');\"",
             "@php artisan migrate --graceful --ansi"
         ],
-        "dev": [
-            "Composer\\Config::disableProcessTimeout",
-            "npx concurrently -c \"#93c5fd,#c4b5fd,#fb7185,#fdba74\" \"php artisan serve\" \"php artisan queue:listen --tries=1\" \"php artisan pail\" \"npm run dev\" --names=server,queue,logs,vite"
+        "lint": [
+            "./vendor/bin/pint"
+        ],
+        "lint:check": [
+            "./vendor/bin/pint --test"
+        ],
+        "stan": [
+            "./vendor/bin/phpstan analyse --memory-limit=1G"
+        ],
+        "deptrac": [
+            "./vendor/bin/deptrac analyse --config-file=deptrac.modules.yaml --no-progress",
+            "./vendor/bin/deptrac analyse --config-file=deptrac.layers.yaml --no-progress"
+        ],
+        "deptrac:baseline": [
+            "./vendor/bin/deptrac analyse --config-file=deptrac.modules.yaml --no-progress --formatter=baseline --output=deptrac.modules.baseline.yaml",
+            "./vendor/bin/deptrac analyse --config-file=deptrac.layers.yaml --no-progress --formatter=baseline --output=deptrac.layers.baseline.yaml"
+        ],
+        "rector": [
+            "./vendor/bin/rector process"
+        ],
+        "rector:check": [
+            "./vendor/bin/rector process --dry-run"
+        ],
+        "test": [
+            "./vendor/bin/phpunit"
+        ],
+        "test:coverage": [
+            "@putenv XDEBUG_MODE=coverage",
+            "./vendor/bin/phpunit --coverage-text --coverage-clover=build/coverage/clover.xml"
+        ],
+        "check": [
+            "@rector:check",
+            "@lint:check",
+            "@stan",
+            "@deptrac",
+            "@test"
         ]
     },
     "extra": {
@@ -62,10 +111,21 @@
         "preferred-install": "dist",
         "sort-packages": true,
         "allow-plugins": {
-            "pestphp/pest-plugin": true,
-            "php-http/discovery": true
+            "phpstan/extension-installer": true
         }
     },
     "minimum-stability": "stable",
-    "prefer-stable": true
+    "prefer-stable": true,
+    "scripts-descriptions": {
+        "lint": "Fix code style with Pint",
+        "lint:check": "Check code style without changes",
+        "stan": "Run PHPStan (level 9)",
+        "deptrac": "Check module boundaries and layers",
+        "deptrac:baseline": "Regenerate the Deptrac baselines",
+        "rector": "Apply Rector refactorings",
+        "rector:check": "Show pending Rector refactorings",
+        "test": "Run the PHPUnit suite",
+        "test:coverage": "Run PHPUnit with coverage",
+        "check": "Run every quality gate (run before each commit)"
+    }
 }
