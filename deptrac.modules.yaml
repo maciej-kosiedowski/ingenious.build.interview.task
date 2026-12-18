@@ -1,0 +1,61 @@
+# Deptrac: boundaries between modules of the modular monolith.
+# Docs: https://deptrac.github.io/deptrac/
+#
+# Run: `composer deptrac`. Layers inside a module are checked by `deptrac.layers.yaml`.
+# The two dimensions live in separate files, because Deptrac evaluates every pair of layers
+# on its own: a class in two layers at once (`Invoices` and `Domain`) would need the
+# cartesian product of both rule sets.
+#
+# Rules:
+#   - A module may use only the public contract (`Api` namespace) of another module:
+#     facades, DTOs and events. Everything else is private to the module.
+#   - Inside Invoices, only Infrastructure (the adapters) may use another module's Api.
+#     Domain, Application and Presentation know their own module only.
+#   - `Shared` is available to every module and knows none of them.
+#   - Tests are excluded.
+#
+# Adding a module: add `<Module>`, `<Module>Infrastructure` and `<Module>Api` layers and list
+# `<Module>Api` in the rules of every Infrastructure layer that may call it.
+
+imports:
+    - deptrac.modules.baseline.yaml
+
+deptrac:
+    paths:
+        - ./src
+    exclude_files:
+        - '#/src/Modules/[^/]+/Tests/#'
+
+    layers:
+        - name: Shared
+          collectors:
+              - { type: classLike, value: '^Modules\\Shared\\' }
+        - name: Invoices
+          collectors:
+              - type: bool
+                must: [{ type: classLike, value: '^Modules\\Invoices\\' }]
+                must_not:
+                    - { type: classLike, value: '^Modules\\Invoices\\Api\\' }
+                    - { type: classLike, value: '^Modules\\Invoices\\Infrastructure\\' }
+        - name: InvoicesInfrastructure
+          collectors:
+              - { type: classLike, value: '^Modules\\Invoices\\Infrastructure\\' }
+        - name: InvoicesApi
+          collectors:
+              - { type: classLike, value: '^Modules\\Invoices\\Api\\' }
+        - name: Notifications
+          collectors:
+              - type: bool
+                must: [{ type: classLike, value: '^Modules\\Notifications\\' }]
+                must_not: [{ type: classLike, value: '^Modules\\Notifications\\Api\\' }]
+        - name: NotificationsApi
+          collectors:
+              - { type: classLike, value: '^Modules\\Notifications\\Api\\' }
+
+    ruleset:
+        Shared: ~
+        Invoices: [Shared, InvoicesApi]
+        InvoicesInfrastructure: [Invoices, Shared, InvoicesApi, NotificationsApi]
+        InvoicesApi: [Shared]
+        Notifications: [Shared, NotificationsApi]
+        NotificationsApi: [Shared]

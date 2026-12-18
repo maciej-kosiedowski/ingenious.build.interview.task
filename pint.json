@@ -1,0 +1,130 @@
+{
+  "preset": "per",
+  "rules": {
+    "new_with_parentheses": false,
+    "array_syntax": {
+      "syntax": "short"
+    },
+    "multiline_whitespace_before_semicolons": {
+      "strategy": "no_multi_line"
+    },
+    "array_indentation": true,
+    "no_multiline_whitespace_around_double_arrow": true,
+    "trailing_comma_in_multiline": {
+      "elements": [
+        "arrays",
+        "arguments",
+        "parameters",
+        "match"
+      ]
+    },
+    "binary_operator_spaces": {
+      "default": "single_space"
+    },
+    "method_argument_space": {
+      "on_multiline": "ensure_fully_multiline",
+      "keep_multiple_spaces_after_comma": false,
+      "after_heredoc": false
+    },
+    "function_declaration": {
+      "closure_function_spacing": "none",
+      "closure_fn_spacing": "none"
+    },
+    "single_line_throw": false,
+    "normalize_index_brace": true,
+    "whitespace_after_comma_in_array": {
+      "ensure_single_space": true
+    },
+    "trim_array_spaces": true,
+    "no_whitespace_before_comma_in_array": true,
+    "ordered_class_elements": {
+      "order": [
+        "use_trait",
+        "case",
+        "constant_public",
+        "constant_protected",
+        "constant_private",
+        "property_public",
+        "property_protected",
+        "property_private",
+        "construct",
+        "destruct",
+        "magic",
+        "phpunit",
+        "method_public_static",
+        "method_protected_static",
+        "method_private_static",
+        "method_public",
+        "method_protected",
+        "method_private"
+      ],
+      "sort_algorithm": "none"
+    },
+    "ordered_imports": {
+      "sort_algorithm": "alpha",
+      "imports_order": [
+        "class",
+        "function",
+        "const"
+      ]
+    },
+    "ordered_interfaces": true,
+    "ordered_traits": true,
+    "class_attributes_separation": {
+      "elements": {
+        "method": "one",
+        "property": "one",
+        "trait_import": "none",
+        "case": "none",
+        "const": "one"
+      }
+    },
+    "visibility_required": {
+      "elements": [
+        "property",
+        "method",
+        "const"
+      ]
+    },
+    "no_multiple_statements_per_line": true,
+    "single_line_empty_body": true,
+    "no_extra_blank_lines": {
+      "tokens": [
+        "extra",
+        "throw",
+        "use"
+      ]
+    },
+    "blank_line_before_statement": {
+      "statements": [
+        "return",
+        "try",
+        "throw"
+      ]
+    },
+    "no_unused_imports": true,
+    "declare_strict_types": true,
+    "global_namespace_import": {
+      "import_classes": false,
+      "import_constants": false,
+      "import_functions": false
+    }
+  },
+  "exclude": [
+    "storage",
+    "bootstrap/cache",
+    "vendor"
+  ],
+  "notPath": [
+    "bootstrap/app.php",
+    "bootstrap/providers.php",
+    "routes/api.php",
+    "routes/web.php",
+    "routes/console.php",
+    "artisan",
+    "public/index.php",
+    "config",
+    "database/seeders",
+    "tests/TestCase.php"
+  ]
+}

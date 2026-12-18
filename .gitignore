@@ -20,3 +20,8 @@ yarn-error.log
 /.idea
 /.vscode
 /.zed
+/.phpstan-cache
+/.deptrac.cache
+/.rector-cache
+/build
+/.claude/*.lock

@@ -1,0 +1,70 @@
+# Deptrac: hexagonal layers inside every module `src/Modules/<Module>`.
+# Docs: https://deptrac.github.io/deptrac/
+#
+# Run: `composer deptrac`. Module boundaries are checked by `deptrac.modules.yaml`.
+#
+# Rules:
+#   - Domain: pure PHP. Only value-type libraries (moneyphp/money, ramsey/uuid) are allowed.
+#   - Application: use cases and ports. Knows Domain, the public Api of its module,
+#     value-type libraries and PSR contracts
+#     (clock, logger). No framework.
+#   - Presentation: HTTP adapters (controllers, requests, resources, responses). Knows Application,
+#     Domain and Vendor (the framework), never Infrastructure.
+#   - Infrastructure: driven adapters and the composition root. May use everything.
+#   - Vendor: every namespaced class outside the modules, the value libraries and PSR clock/log
+#     (the framework, Dompdf, PSR container, ...). A new library is forbidden in Domain and
+#     Application by default; it is never silently "uncovered". Global PHP classes
+#     (`\DateTimeImmutable`, `\InvalidArgumentException`) have no namespace and stay allowed.
+#   - Api: public contract of a module for other modules. Plain DTOs, events and interfaces.
+#
+# PHPStan (disallowed calls) adds the rules Deptrac cannot see: global helpers such as `config()`
+# or `now()` in Domain and Application.
+#
+# Pre-existing violations of the Notifications mock module are listed in
+# `deptrac.layers.baseline.yaml`. The baseline may only shrink: never add new entries.
+
+imports:
+    - deptrac.layers.baseline.yaml
+
+deptrac:
+    paths:
+        - ./src
+    exclude_files:
+        - '#/src/Modules/[^/]+/Tests/#'
+        - '#/src/Modules/[^/]+/Infrastructure/Persistence/Migrations/#'
+
+    layers:
+        - name: Domain
+          collectors:
+              - { type: classLike, value: '^Modules\\[A-Za-z]+\\Domain\\' }
+        - name: Application
+          collectors:
+              - { type: classLike, value: '^Modules\\[A-Za-z]+\\Application\\' }
+        - name: Presentation
+          collectors:
+              - { type: classLike, value: '^Modules\\[A-Za-z]+\\Presentation\\' }
+        - name: Infrastructure
+          collectors:
+              - { type: classLike, value: '^Modules\\[A-Za-z]+\\Infrastructure\\' }
+        - name: Api
+          collectors:
+              - { type: classLike, value: '^Modules\\[A-Za-z]+\\Api\\' }
+        - name: ValueLibraries
+          collectors:
+              - { type: classLike, value: '^(Money|Ramsey\\Uuid)\\' }
+        - name: Psr
+          collectors:
+              - { type: classLike, value: '^Psr\\(Clock|Log)\\' }
+        - name: Vendor
+          collectors:
+              - { type: classLike, value: '^(?!Modules\\|Money\\|Ramsey\\Uuid\\|Psr\\(Clock|Log)\\)[A-Za-z0-9_]+\\' }
+
+    ruleset:
+        Domain: [ValueLibraries]
+        Application: [Domain, Api, ValueLibraries, Psr]
+        Presentation: [Application, Domain, ValueLibraries, Psr, Vendor]
+        Infrastructure: [Domain, Application, Presentation, Api, ValueLibraries, Psr, Vendor]
+        Api: [ValueLibraries]
+        ValueLibraries: ~
+        Psr: ~
+        Vendor: ~

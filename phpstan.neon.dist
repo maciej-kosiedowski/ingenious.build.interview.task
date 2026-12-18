@@ -1,0 +1,66 @@
+includes:
+    - vendor/spaze/phpstan-disallowed-calls/disallowed-dangerous-calls.neon
+    - vendor/spaze/phpstan-disallowed-calls/disallowed-execution-calls.neon
+
+parameters:
+    level: 9
+    paths:
+        - src/
+        - tests/
+        - bootstrap/app.php
+    tmpDir: .phpstan-cache
+
+    treatPhpDocTypesAsCertain: false
+    checkMissingCallableSignature: true
+    checkTooWideReturnTypesInProtectedAndPublicMethods: true
+    reportAnyTypeWideningInVarTag: true
+    reportPossiblyNonexistentConstantArrayOffset: true
+    strictRules:
+        dynamicCallOnStaticMethod: false
+
+    # Domain and Application are framework-free. Deptrac guards class dependencies;
+    # these rules close the gap for global helper functions and facades.
+    disallowedFunctionCalls:
+        -
+            function:
+                - 'app()'
+                - 'config()'
+                - 'env()'
+                - 'now()'
+                - 'today()'
+                - 'request()'
+                - 'response()'
+                - 'event()'
+                - 'dispatch()'
+                - 'logger()'
+                - 'info()'
+                - 'cache()'
+                - 'session()'
+                - 'resolve()'
+                - 'collect()'
+                - 'dd()'
+                - 'dump()'
+                - 'time()'
+                - 'date()'
+                - 'microtime()'
+            message: 'Domain and Application code is framework-free and gets time through ClockInterface.'
+            allowInMethods: []
+            allowExceptIn:
+                - src/Modules/*/Domain/*
+                - src/Modules/*/Application/*
+    disallowedStaticCalls:
+        -
+            method: 'Illuminate\Support\Facades\*::*()'
+            message: 'Facades are not allowed in Domain and Application; inject a port through the constructor.'
+            allowExceptIn:
+                - src/Modules/*/Domain/*
+                - src/Modules/*/Application/*
+
+    ignoreErrors:
+        # Pre-existing Notifications tests are kept unchanged: they type mocks as the mocked
+        # interface instead of `Interface&MockObject`.
+        -
+            identifier: method.notFound
+            message: '#::expects\(\)\.$#'
+            paths:
+                - tests/Unit/Notification/*
