@@ -1,0 +1,26 @@
+version: 2
+updates:
+  - package-ecosystem: composer
+    directory: /
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 4
+    versioning-strategy: widen
+    groups:
+      laravel:
+        patterns: ['laravel/*']
+      quality-tools:
+        dependency-type: development
+      production:
+        dependency-type: production
+        exclude-patterns: ['laravel/*']
+    labels: [dependencies, php]
+
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns: ['*']
+    labels: [dependencies, github-actions]

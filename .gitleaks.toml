@@ -1,0 +1,29 @@
+title = "gitleaks config"
+
+[extend]
+useDefault = true
+
+[[rules]]
+id = "laravel-app-key"
+description = "Laravel APP_KEY (encryption key)"
+regex = '''APP_KEY\s*[=:]\s*["']?(base64:[A-Za-z0-9+/]{43}=)'''
+secretGroup = 1
+keywords = ["app_key"]
+
+[[allowlists]]
+description = "Public sample keys: the dummy test key in phpunit.xml and the key the original task shipped in .env.example (commit bb26356), rotated out"
+regexTarget = "secret"
+regexes = [
+  '''^base64:A{43}=$''',
+  '''^base64:Vo9TJR0QSpakL5VWaduKBnh3sJBcdc92uwpVY46yluo=$''',
+]
+
+[[allowlists]]
+description = "Generated caches and dependencies, never committed"
+paths = [
+  '''(?:^|/)vendor/''',
+  '''(?:^|/)\.phpstan-cache/''',
+  '''(?:^|/)\.rector-cache/''',
+  '''(?:^|/)\.deptrac\.cache$''',
+  '''(?:^|/)\.phpunit\.cache/''',
+]
