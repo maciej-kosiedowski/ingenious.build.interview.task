@@ -1,6 +1,10 @@
 version: 2
 updates:
   - package-ecosystem: composer
+    # Tylko wersje wydane co najmniej 5 dni temu - warunek automatycznego merge'a
+    # (.github/workflows/dependabot-automerge.yml). Nie dotyczy PR-ów bezpieczeństwa.
+    cooldown:
+      default-days: 5
     directory: /
     schedule:
       interval: weekly
@@ -17,6 +21,10 @@ updates:
     labels: [dependencies, php]
 
   - package-ecosystem: github-actions
+    # Tylko wersje wydane co najmniej 5 dni temu - warunek automatycznego merge'a
+    # (.github/workflows/dependabot-automerge.yml). Nie dotyczy PR-ów bezpieczeństwa.
+    cooldown:
+      default-days: 5
     directory: /
     schedule:
       interval: weekly
