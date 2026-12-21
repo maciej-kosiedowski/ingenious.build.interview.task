@@ -1,0 +1,87 @@
+name: Dependabot auto-merge
+
+# Merguje PR-y Dependabota bez review właściciela (decyzja właściciela z 2026-12-21), gdy:
+#  - każdy wpis w .github/dependabot.yml ma `cooldown` >= 5 dni (Dependabot proponuje tylko wersje
+#    wydane co najmniej 5 dni temu); bez tego workflow nic nie merguje,
+#  - wszystkie checki na ostatnim commicie PR-a skończyły się (success / neutral / skipped),
+#    a GitHub uznaje PR za mergowalny (bez konfliktów).
+# Prywatne repo na darmowym planie nie ma ochrony gałęzi ani natywnego auto-merge'a, więc CI pilnuje
+# ten workflow sam: co kilka godzin przegląda otwarte PR-y Dependabota i merguje gotowe (squash).
+# Merge tokenem GITHUB_TOKEN nie uruchamia workflowów `push` - te z listy AFTER_MERGE_WORKFLOWS
+# są po merge'u odpalane przez workflow_dispatch. Awaryjny stop: wyłącz ten workflow w zakładce Actions.
+on:
+  schedule:
+    - cron: "41 */4 * * *"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+  pull-requests: write
+  actions: write
+
+concurrency:
+  group: dependabot-automerge
+  cancel-in-progress: false
+
+jobs:
+  merge:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+      REPO: ${{ github.repository }}
+      DEFAULT_BRANCH: ${{ github.event.repository.default_branch }}
+      MIN_COOLDOWN_DAYS: "5"
+      # PR młodszy niż tyle godzin czeka - CI mogło jeszcze nie wystartować.
+      MIN_PR_AGE_HOURS: "2"
+      AFTER_MERGE_WORKFLOWS: "ci.yml secret-scan.yml"
+    steps:
+      - name: Merge gotowych PR-ów Dependabota
+        shell: bash
+        run: |
+          set -euo pipefail
+          say() { echo "$*"; echo "$*" >> "$GITHUB_STEP_SUMMARY"; }
+
+          cfg=$(gh api "repos/$REPO/contents/.github/dependabot.yml?ref=$DEFAULT_BRANCH" --jq .content | base64 -d)
+          entries=$(grep -cE '^\s*-\s*package-ecosystem:' <<<"$cfg" || true)
+          ok=$(grep -E '^\s*default-days:\s*[0-9]+' <<<"$cfg" | awk -v m="$MIN_COOLDOWN_DAYS" '$2 >= m' | wc -l)
+          if [ "$entries" -eq 0 ] || [ "$ok" -lt "$entries" ]; then
+            say "Pominięto: nie każdy wpis dependabot.yml ma cooldown >= $MIN_COOLDOWN_DAYS dni ($ok z $entries)."
+            exit 0
+          fi
+
+          now=$(date -u +%s)
+          merged=0
+          for n in $(gh api "repos/$REPO/pulls?state=open&per_page=100" \
+              --jq ".[] | select(.user.login == \"dependabot[bot]\" and .draft == false and .base.ref == \"$DEFAULT_BRANCH\") | .number"); do
+            pr=$(gh api "repos/$REPO/pulls/$n")
+            sha=$(jq -r .head.sha <<<"$pr")
+            created=$(date -u -d "$(jq -r .created_at <<<"$pr")" +%s)
+            if [ $(( (now - created) / 3600 )) -lt "$MIN_PR_AGE_HOURS" ]; then say "#$n: za młody, czeka."; continue; fi
+            if [ "$(jq -r .mergeable <<<"$pr")" != "true" ]; then say "#$n: niemergowalny albo GitHub jeszcze liczy (konflikt?), czeka."; continue; fi
+
+            runs=$(gh api "repos/$REPO/commits/$sha/check-runs?per_page=100" --jq .check_runs)
+            total=$(jq length <<<"$runs")
+            pending=$(jq '[.[] | select(.status != "completed")] | length' <<<"$runs")
+            bad=$(jq -r '[.[] | select(.status == "completed" and (.conclusion | IN("success","neutral","skipped") | not)) | "\(.name)=\(.conclusion)"] | join(", ")' <<<"$runs")
+            status=$(gh api "repos/$REPO/commits/$sha/status" --jq 'if .total_count == 0 then "success" else .state end')
+            if [ "$total" -eq 0 ]; then say "#$n: brak checków, czeka."; continue; fi
+            if [ "$pending" -gt 0 ] || [ "$status" = "pending" ]; then say "#$n: CI jeszcze biegnie."; continue; fi
+            if [ -n "$bad" ] || [ "$status" != "success" ]; then say "#$n: czerwone CI ($bad status=$status) - wymaga człowieka."; continue; fi
+
+            if gh api -X PUT "repos/$REPO/pulls/$n/merge" -f merge_method=squash -f sha="$sha" >/dev/null; then
+              say "#$n: zmergowany ($(jq -r .title <<<"$pr"))."
+              merged=$((merged + 1))
+            else
+              echo "::warning::#$n: merge odrzucony przez GitHuba - sprawdź PR ręcznie."
+              say "#$n: merge odrzucony."
+            fi
+          done
+
+          if [ "$merged" -gt 0 ]; then
+            for wf in $AFTER_MERGE_WORKFLOWS; do
+              gh api -X POST "repos/$REPO/actions/workflows/$wf/dispatches" -f ref="$DEFAULT_BRANCH" \
+                && say "Uruchomiono $wf na $DEFAULT_BRANCH." \
+                || echo "::warning::Nie udało się uruchomić $wf."
+            done
+          fi
