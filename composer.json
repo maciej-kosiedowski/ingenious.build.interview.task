@@ -33,7 +33,7 @@
         "phpstan/phpstan-deprecation-rules": "^2.0",
         "phpstan/phpstan-phpunit": "^2.0",
         "phpstan/phpstan-strict-rules": "^2.0",
-        "phpunit/phpunit": "^12",
+        "phpunit/phpunit": "^12 || ^13",
         "rector/rector": "^2.0",
         "spaze/phpstan-disallowed-calls": "^4.0"
     },
